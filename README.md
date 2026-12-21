@@ -74,3 +74,7 @@ dependencies cannot interfere with one another.
 - The scenarios are intentionally small. A PASS means the tested cancellation
   path propagates and stops the instrumented work for the listed version; it is
   not a general quality ranking.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
