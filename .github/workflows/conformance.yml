@@ -1,0 +1,62 @@
+name: Conformance reproducibility
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHON_VERSION: "3.12.12"
+      UV_PYTHON_PREFERENCE: only-managed
+      UV_NO_PROGRESS: "1"
+      OTEL_SDK_DISABLED: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.9.27"
+          enable-cache: false
+      - name: Provision isolated framework environments
+        run: |
+          uv python install "$PYTHON_VERSION"
+          bash scripts/setup_envs.sh
+          mkdir -p artifacts
+          for env in giskard langgraph openai_agents pydantic_ai; do
+            uv pip freeze --python ".envs/$env/bin/python" > "artifacts/$env-dependencies.txt"
+          done
+          .envs/langgraph/bin/python --version > artifacts/python-version.txt
+          uv --version > artifacts/uv-version.txt
+      - name: Validate runner error and baseline handling
+        run: .envs/langgraph/bin/python -m unittest discover -s tests -v
+      - name: Reproduce reviewed baseline
+        shell: bash
+        run: |
+          set -o pipefail
+          .envs/langgraph/bin/python conformance/runner.py \
+            --python giskard_agents=.envs/giskard/bin/python \
+            --python langgraph=.envs/langgraph/bin/python \
+            --python openai_agents=.envs/openai_agents/bin/python \
+            --python pydantic_ai=.envs/pydantic_ai/bin/python \
+            --expect-baseline results/baseline-2026-12-21.json \
+            --out artifacts/result.json | tee artifacts/report.md
+      - name: Preserve run evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cancellation-conformance
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30

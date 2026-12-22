@@ -1,5 +1,7 @@
 # Agent Cancellation Conformance
 
+[![Reproducibility](https://github.com/SyedTashfin/agent-cancel-conformance/actions/workflows/conformance.yml/badge.svg)](https://github.com/SyedTashfin/agent-cancel-conformance/actions/workflows/conformance.yml)
+
 Small, executable conformance scenarios for **task cancellation** in AI-agent
 frameworks. Each adapter runs the same deterministic scenario with a local
 model stub — no API keys, no network calls — and reports whether cancellation
@@ -8,7 +10,7 @@ stops the work or only abandons the caller.
 This is a v0.1 pilot. The full scenario definitions and pass conditions are in
 [`docs/SCENARIOS.md`](docs/SCENARIOS.md).
 
-## Results (2026-12-21)
+## Recorded baseline (2026-12-21)
 
 | Framework | Version | Sibling failure | Stream close | Caller cancel | Timeout |
 |---|---|---|---|---|---|
@@ -36,19 +38,36 @@ they can be re-checked when the fixes land.
 
 ## Run it
 
-Requirements: macOS or Linux, `uv`, and `python3` (the runner is stdlib-only).
+Requirements: macOS or Linux, Bash and `uv`. The runner is standard-library-only.
 
 ```bash
 bash scripts/setup_envs.sh
-python3 conformance/runner.py \
+.envs/langgraph/bin/python conformance/runner.py \
   --python giskard_agents=.envs/giskard/bin/python \
   --python pydantic_ai=.envs/pydantic_ai/bin/python \
   --python openai_agents=.envs/openai_agents/bin/python \
-  --python langgraph=.envs/langgraph/bin/python
+  --python langgraph=.envs/langgraph/bin/python \
+  --expect-baseline results/baseline-2026-12-21.json \
+  --out /tmp/agent-cancel-result.json
 ```
 
-The runner prints a comparison table, appends the per-scenario metrics, and
-writes `results/latest.json`.
+The runner prints a comparison table and writes observations and metrics as JSON.
+Remove `--expect-baseline` for an exploratory run without comparing against the
+2026-12-21 observation. Exit status distinguishes harness integrity from framework behaviour:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | All selected adapters completed with valid reports; with `--expect-baseline`, the versions and entire support/verdict matrix matched. |
+| 1 | Observed matrix or versions differ from the frozen baseline; review improvements as well as regressions. |
+| 2 | Adapter crashed, timed out, produced invalid/incomplete output, or CLI/baseline validation failed. |
+
+**A passing CI run means the published baseline is reproduced, not that every
+framework passes every scenario.** The two observed Giskard failures and five
+unsupported cases remain distinct and visible. CI runs without model credentials,
+using isolated environments, Python 3.12.12, pinned framework versions, and model
+stubs. It uploads dependency snapshots, observations and the result matrix.
+Transitive dependencies are recorded per run rather than claimed to be fully
+locked. The workflow downloads public dependencies during setup.
 
 ## Layout
 
@@ -57,7 +76,9 @@ conformance/runner.py      stdlib runner: finds adapters, prints table, writes J
 adapters/<name>/adapter.py standalone script using one framework environment
 docs/SCENARIOS.md          definitions, pass conditions, limitations
 scripts/setup_envs.sh      recreates the isolated uv environments
-results/                   saved run output
+results/                   saved outputs and dated regression baseline
+tests/                     standard-library runner regression tests
+.github/workflows/         independent CI reproduction
 ```
 
 Each adapter is a separate process with its own interpreter so framework

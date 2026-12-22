@@ -4,12 +4,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENVS="$ROOT/.envs"
+PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
 mkdir -p "$ENVS"
 
 make_env() {
   local name="$1"; shift
   rm -rf "$ENVS/$name"
-  uv venv --python 3.12 "$ENVS/$name" -q
+  uv venv --python "$PYTHON_VERSION" "$ENVS/$name" -q
   uv pip install --python "$ENVS/$name/bin/python" -q "$@"
 }
 
