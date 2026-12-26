@@ -1,14 +1,21 @@
-# Agent Cancellation Conformance
+# AgentCancelSpec
 
 [![Reproducibility](https://github.com/SyedTashfin/agent-cancel-conformance/actions/workflows/conformance.yml/badge.svg)](https://github.com/SyedTashfin/agent-cancel-conformance/actions/workflows/conformance.yml)
 
-Small, executable conformance scenarios for **task cancellation** in AI-agent
-frameworks. Each adapter runs the same deterministic scenario with a local
-model stub — no API keys, no network calls — and reports whether cancellation
-stops the work or only abandons the caller.
+**When an AI agent times out or is cancelled, does the work actually stop?**
 
-This is a v0.1 pilot. The full scenario definitions and pass conditions are in
-[`docs/SCENARIOS.md`](docs/SCENARIOS.md).
+Returning an error is not enough if background model calls or tools keep
+running. AgentCancelSpec makes that distinction observable before an agent
+framework upgrade. It runs small deterministic cancellation scenarios using
+local stubs, with no paid inference or API keys.
+
+[Recorded evidence (JSON)](results/baseline-2026-12-21.json) ·
+[Scenario contracts](docs/SCENARIOS.md) ·
+[Engineering decisions and trade-offs](docs/DESIGN.md) ·
+[Run the suite](#run-it)
+
+This is a v0.1 pilot, not a framework-wide quality ranking or a production
+assurance claim.
 
 ## Recorded baseline (2026-12-21)
 
@@ -28,8 +35,9 @@ This is a v0.1 pilot. The full scenario definitions and pass conditions are in
   (3 of 3). This matches the already-open
   [giskard-oss#2983](https://github.com/Giskard-AI/giskard-oss/issues/2983),
   which has an open PR in review.
-- **Stream close**: after `stream_batch(...).aclose()` returned following the
-  first result, the two remaining runs still completed. This matches
+- **Stream close**: the two remaining runs completed after the stream began
+  closing. The adapter marks time immediately before `aclose()` and checks
+  the recorded events after its bounded observation window. This matches
   [giskard-oss#2876](https://github.com/Giskard-AI/giskard-oss/issues/2876),
   also with an open PR.
 
@@ -38,7 +46,11 @@ they can be re-checked when the fixes land.
 
 ## Run it
 
-Requirements: macOS or Linux, Bash and `uv`. The runner is standard-library-only.
+The runner's validation tests use only the Python standard library. Run
+`python3 -m unittest discover -s tests -v` from the repository root without
+installing any agent SDK. This checks the harness, not framework behavior.
+
+To reproduce the framework observations, use macOS or Linux, Bash and `uv`.
 
 ```bash
 bash scripts/setup_envs.sh
@@ -75,6 +87,7 @@ locked. The workflow downloads public dependencies during setup.
 conformance/runner.py      stdlib runner: finds adapters, prints table, writes JSON
 adapters/<name>/adapter.py standalone script using one framework environment
 docs/SCENARIOS.md          definitions, pass conditions, limitations
+docs/DESIGN.md             engineering decisions and trade-offs
 scripts/setup_envs.sh      recreates the isolated uv environments
 results/                   saved outputs and dated regression baseline
 tests/                     standard-library runner regression tests
